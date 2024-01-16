@@ -1,4 +1,4 @@
-This guide will take you through the process of deploying a **basic open-source AAA infrastructure** on a dedicated instance of [Debian 11](https://www.debian.org/download) using the following components:
+This guide will take you through the process of deploying a **basic open-source AAA infrastructure** on a dedicated instance of [Debian](https://www.debian.org/download) 11 or 12 using the following components:
  - [MariaDB](https://mariadb.org/download/) (version 10.5);
  - [FreeRADIUS](https://freeradius.org/releases/) (version 3.0.x);
  - daloRADIUS, which requires:
@@ -239,8 +239,8 @@ chmod -R 775 var
 The Architecture overview section specifies that daloRADIUS shares certain database tables with FreeRADIUS. Therefore, it is essential to guarantee the correct loading of FreeRADIUS's SQL schema. This can be accomplished by executing the following commands:
 ```bash
 cd /var/www/daloradius/contrib/db
-mariadb -u raduser -p raddb < fr3-mysql-freeradius.sql
-mariadb -u raduser -p raddb < mysql-daloradius.sql
+mariadb -u raduser -p raddb < fr3-mariadb-freeradius.sql
+mariadb -u raduser -p raddb < mariadb-daloradius.sql
 ```
 
 Finally, to complete the configuration, it is necessary to disable the default site, enable the newly created sites, ensure that Apache 2 is enabled, and restart it by executing the following commands:
