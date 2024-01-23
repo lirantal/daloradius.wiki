@@ -87,12 +87,20 @@ password = "radpass"
 radius_db = "raddb"
 ```
 
-In the provided deployment, only the essential operations required for FreeRADIUS to communicate with the database are executed. As a result, the TLS options are deactivated using the following command:
+In the provided deployment, only the essential operations required for FreeRADIUS to communicate with the database are executed.
+As a result, the TLS options are deactivated using the following command:
+
 ```bash
 sed -Ei '/^[\t\s#]*tls\s+\{/, /[\t\s#]*\}/ s/^/#/' /etc/freeradius/3.0/mods-available/sql
 ```
 
 **Please note that disabling TLS communication is not recommended in production environments or scenarios where security is a concern.**
+
+Also, ensure that the following two options are uncommented and specified as follows:
+```ini
+read_clients = yes
+client_table = "nas"
+```
 
 To finalize the installation of FreeRADIUS, enable the SQL module by creating a symbolic link to the configuration file using the following command:
 ```bash
