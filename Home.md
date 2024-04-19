@@ -15,4 +15,4 @@ Helpful resources to find help and support with daloRADIUS:
 
 ***
 
-Don't forget to check out our guides on [installation](Installing-daloRADIUS) and [reporting](Reporting-issues) issues for additional assistance!
+Don't forget to check out our guides on [installation](Installing-daloRADIUS) and [reporting issues](Reporting-issues) for additional assistance!
