@@ -11,3 +11,6 @@ Helpful resources to find help and support with daloRADIUS:
 * SourceForge hosted forums area: https://sourceforge.net/p/daloradius/discussion/
 * Mailing List: daloradius-users@lists.sourceforge.net and register here to post there: https://lists.sourceforge.net/lists/listinfo/daloradius-users
 * Facebook's daloRADIUS related group: https://www.facebook.com/groups/551404948256611/
+
+
+Don't forget to check out our guides on [installation](Installing-daloRADIUS) and [reporting](Reporting-issues) issues for additional assistance!
