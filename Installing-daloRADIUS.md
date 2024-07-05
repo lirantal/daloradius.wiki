@@ -123,7 +123,7 @@ To proceed with the installation of daloRADIUS, execute the following command wh
 apt --no-install-recommends install apache2 php libapache2-mod-php \
                                     php-mysql php-zip php-mbstring php-common php-curl \
                                     php-gd php-db php-mail php-mail-mime \
-                                    mariadb-client freeradius-utils
+                                    mariadb-client freeradius-utils rsyslog
 ```
 
 After the installation of the required packages, proceed to download the daloRADIUS package with git by executing the following commands. These commands will create a new directory named daloradius in `/var/www`:
@@ -220,6 +220,10 @@ cd /var/www/daloradius/app/common/includes
 cp daloradius.conf.php.sample daloradius.conf.php
 chown www-data:www-data daloradius.conf.php  
 chmod 664 daloradius.conf.php
+```
+Also the file `dalo-crontab` needs to be owned by `www-data`:
+```bash
+chown www-data:www-data /var/www/daloradius/contrib/scripts/dalo-crontab
 ```
 
 After that, the `daloradius.conf.php` file must be edited to match the FreeRADIUS and MariaDB configurations:
