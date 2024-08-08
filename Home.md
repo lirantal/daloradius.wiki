@@ -8,10 +8,9 @@ Helpful resources to find help and support with daloRADIUS:
 
 * daloRADIUS Issues: https://github.com/lirantal/daloradius/issues
 * Official daloRADIUS Website: http://www.daloradius.com
+* [daloRADIUS Official Community](https://www.facebook.com/groups/daloradius.official.community) on Facebook
 * SourceForge hosted forums area: https://sourceforge.net/p/daloradius/discussion/
 * Mailing List: daloradius-users@lists.sourceforge.net and register here to post there: https://lists.sourceforge.net/lists/listinfo/daloradius-users
-* Facebook's daloRADIUS related group: https://www.facebook.com/groups/551404948256611/
-
 
 ***
 
