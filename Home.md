@@ -12,6 +12,14 @@ Helpful resources to find help and support with daloRADIUS:
 * SourceForge hosted forums area: https://sourceforge.net/p/daloradius/discussion/
 * Mailing List: daloradius-users@lists.sourceforge.net and register here to post there: https://lists.sourceforge.net/lists/listinfo/daloradius-users
 
-***
+**Don't forget to check out our guides on [installation](Installing-daloRADIUS) and [reporting issues](Reporting-issues) for additional assistance!**
 
-Don't forget to check out our guides on [installation](Installing-daloRADIUS) and [reporting issues](Reporting-issues) for additional assistance!
+# Credits and Copyright
+**daloRADIUS** is a free and open-source project made possible by the contributions of many dedicated individuals. Special thanks to:
+
+* [Filippo Lauria](https://github.com/filippolauria/) - Main maintainer of this repository
+* [Liran Tal](https://github.com/lirantal/) - The original creator of daloRADIUS
+* [Miguel García](https://github.com/MiguelVis) and all [contributors](../../graphs/contributors) for their valuable work
+
+If you appreciate the work behind daloRADIUS and want to support the development, **follow the authors on GitHub** to stay updated with their latest contributions.
+
