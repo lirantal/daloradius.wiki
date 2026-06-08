@@ -251,7 +251,7 @@ The Architecture overview section specifies that daloRADIUS shares certain datab
 ```bash
 cd /var/www/daloradius/contrib/db
 
-# Set the database password (replace with the real one)
+# Set the database password
 export MYSQL_PWD='radpass'
 
 # Load FreeRADIUS base schema
