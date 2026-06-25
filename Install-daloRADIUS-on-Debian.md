@@ -1,10 +1,10 @@
-This guide will walk you through the process of deploying a **basic open-source AAA infrastructure** on a dedicated instance of [Debian](https://www.debian.org/download). The configurations that have been tested are provided separately for Debian 11 and Debian 12, as outlined in the table below:
-Package\OS|Debian 11|Debian 12|
---|--|--|
-[MariaDB](https://mariadb.org/download/)|10.5|10.11
-[FreeRADIUS](https://freeradius.org/releases/)|3.0.x|3.2.x
-[Apache 2](https://httpd.apache.org/download.cgi)|2.4.x|2.4.x
-[PHP](https://www.php.net/downloads.php)|7.4.x|8.2.x
+This guide will walk you through the process of deploying a **basic open-source AAA infrastructure** on a dedicated instance of [Debian](https://www.debian.org/download). The configurations that have been tested are provided separately for Debian 11, Debian 12, and Debian 13, as outlined in the table below:
+Package\OS|Debian 11|Debian 12|Debian 13|
+--|--|--|--|
+[MariaDB](https://mariadb.org/download/)|10.5|10.11|11.8
+[FreeRADIUS](https://freeradius.org/releases/)|3.0.x|3.2.x|3.2.x
+[Apache 2](https://httpd.apache.org/download.cgi)|2.4.x|2.4.x|2.4.x
+[PHP](https://www.php.net/downloads.php)|7.4.x|8.2.x|8.4.x
 
 # Prerequisites
 Before proceeding with the installation, please ensure the following:
@@ -26,6 +26,26 @@ Please note that this guide covers only the basic deployment of the AAA infrastr
 Lastly, all the commands and procedures mentioned in this guide assume the use of the **root** user. Please exercise caution when executing commands as the root user.
 
 **The authors of this guide disclaims any responsibility for any direct, indirect, incidental, consequential or other damages arising from the use of this guide.**
+
+
+# Proxmox LXC containers
+
+This installation can run inside Proxmox LXC containers, but the container must allow systemd services such as FreeRADIUS to use the required namespace protections.
+
+For Proxmox LXC, enable the `nesting` feature before running the installer or following this guide:
+
+```bash
+pct set <CTID> -features nesting=1
+```
+
+Without this feature, FreeRADIUS may fail to start with an error similar to:
+
+```text
+Failed to set up mount namespacing: /run/systemd/unit-root/proc: Permission denied
+Failed at step NAMESPACE
+```
+
+If you see this error, enable nesting for the container or use a full virtual machine instead of a restricted LXC container.
 
 # Installing MariaDB
 
@@ -53,7 +73,7 @@ FLUSH PRIVILEGES;
 EXIT;
 ```
 
-The commands above will create a database named `raddb` and a user named `raduser`. The user `raduser` will have full access to the `raddb` database from `localhost` using the password `radpass`. **Please note that `raddb`, `raduser`, and `radpass` are examples, and you can choose different names as long as you use them consistently throughout the guide. Make sure to select a strong password and keep a record of the chosen names as they will be needed in the subsequent steps.**
+The commands above will create a database named `raddb` and a user named `raduser`. The user `raduser` will have full access to the `raddb` database from `localhost` using the password `radpass`. Please note that `raddb`, `raduser`, and `radpass` are examples, and you can choose different names as long as you use them consistently throughout the guide. Make sure to select a strong password and keep a record of the chosen names as they will be needed in the subsequent steps.
 
 To complete the installation, ensure that MariaDB is enabled to start automatically on system boot by running the command:
 ```bash
@@ -106,6 +126,74 @@ To finalize the installation of FreeRADIUS, enable the SQL module by creating a 
 ln -s /etc/freeradius/3.0/mods-available/sql /etc/freeradius/3.0/mods-enabled/
 ```
 
+To enforce total session-time limits such as `Max-All-Session`, also enable the SQL counter module:
+```bash
+sed -Ei 's/^[\t\s#]*dialect\s+=\s+.*$/\tdialect = "mysql"/g' /etc/freeradius/3.0/mods-available/sqlcounter
+ln -s /etc/freeradius/3.0/mods-available/sqlcounter /etc/freeradius/3.0/mods-enabled/
+```
+
+Then add the `noresetcounter` SQL counter to the `authorize` section in `/etc/freeradius/3.0/sites-available/default`, immediately after `-sql`:
+```text
+authorize {
+    ...
+    -sql
+    noresetcounter
+    ...
+}
+```
+
+This lets FreeRADIUS compare the user's accumulated accounting time with daloRADIUS check attributes such as `Max-All-Session`.
+
+To enforce simultaneous session limits such as `Simultaneous-Use`, enable SQL-backed session tracking in the `session` section of `/etc/freeradius/3.0/sites-available/default`:
+
+```text
+session {
+    sql
+}
+```
+
+This lets FreeRADIUS check active sessions in the SQL accounting table (`radacct`). Make sure your NAS sends accounting packets (`Accounting-Start`, `Accounting-Stop`, and ideally interim updates), otherwise FreeRADIUS cannot reliably know which sessions are currently active.
+
+To reduce the race between `Access-Accept` and the NAS sending `Accounting-Start`, also enable `sql_session_start` in the `post-auth` section:
+
+```text
+post-auth {
+    ...
+    sql_session_start
+    ...
+}
+```
+
+To enforce daloRADIUS profile/group NAS restrictions configured as `radgroupcheck` rows, also add the following policy immediately after `noresetcounter` in the same `authorize` section:
+
+```text
+authorize {
+    ...
+    -sql
+    noresetcounter
+
+    # daloRADIUS group NAS restriction policy
+    # Enforce radgroupcheck NAS-IP-Address == restrictions as an
+    # authentication deny rule for users assigned to SQL groups.
+    if (&request:NAS-IP-Address) {
+        if ("%{sql:SELECT COUNT(*) FROM radusergroup ug JOIN radgroupcheck gc ON gc.groupname = ug.groupname WHERE ug.username = '%{User-Name}' AND gc.attribute = 'NAS-IP-Address' AND gc.op = '=='}" != "0") {
+            if ("%{sql:SELECT COUNT(*) FROM radusergroup ug JOIN radgroupcheck gc ON gc.groupname = ug.groupname WHERE ug.username = '%{User-Name}' AND gc.attribute = 'NAS-IP-Address' AND gc.op = '==' AND gc.value = '%{NAS-IP-Address}'}" == "0") {
+                reject
+            }
+        }
+    }
+    ...
+}
+```
+
+Without this explicit policy, FreeRADIUS uses `radgroupcheck` mainly to decide whether a group's reply items apply. A user that already authenticates through `radcheck` can therefore be accepted even when a profile-level `NAS-IP-Address == ...` group check does not match. The policy above treats group-level `NAS-IP-Address == ...` rows as an allow-list: if a user is assigned to one or more groups with those rows, the request is rejected unless the request's `NAS-IP-Address` matches at least one allowed value.
+
+After editing the FreeRADIUS site, validate the configuration before restarting:
+
+```bash
+freeradius -C
+```
+
 To complete the installation, enable and restart the FreeRADIUS service using the following commands:
 ```bash
 systemctl enable freeradius
@@ -151,7 +239,7 @@ export DALORADIUS_OPERATORS_PORT=8000
 export DALORADIUS_ROOT_DIRECTORY=/var/www/daloradius  
 
 # daloRADIUS administrator's email
-export DALORADIUS_SERVER_ADMIN=admin@daloradius.local
+export DALORADIUS_SERVER_ADMIN=admin@daloradius.example.org
 EOF
 ```
 These variables define the ports for the users and operators interfaces, the root directory of the daloRADIUS package, and the email address of the daloRADIUS administrator.
@@ -260,6 +348,9 @@ mariadb -u raduser raddb < fr3-mariadb-freeradius.sql
 # Load daloRADIUS base schema
 mariadb -u raduser raddb < mariadb-daloradius.sql
 
+# Load daloRADIUS dictionaries
+mariadb -u raduser raddb < mariadb-daloradius-dictionaries.sql
+
 # Load daloRADIUS migration schemas
 for f in $(ls -1 migrations/*.sql); do
     mariadb -u raduser raddb < "$f"
@@ -280,14 +371,13 @@ systemctl enable apache2
 systemctl restart apache2
 ```
 
-
 # Testing the Infrastructure
 
 To ensure proper functionality of daloRADIUS, follow these steps to access the RADIUS Management and User Portal applications:
 
-1. **RADIUS Management application**: Access the application using the URL [http://daloradius.local:8000](http://daloradius.local:8000). Replace `daloradius.local` with the domain name or IP address associated with your system.
+1. **RADIUS Management application**: Access the application using the URL [http://daloradius.example.org:8000](http://daloradius.example.org:8000). Replace `daloradius.example.org` with the domain name or IP address associated with your system.
 
-2. **User Portal application**: Access the application using the URL [http://daloradius.local](http://daloradius.local). Again, replace `daloradius.local` with the appropriate domain name or IP address.
+2. **User Portal application**: Access the application using the URL [http://daloradius.example.org](http://daloradius.example.org). Replace `daloradius.example.org` with the domain name or IP address associated with your system.
 
 The port numbers `80` and `8000` reflect the choices made in the previous sections of this guide. Please ensure that you have a web browser installed and a network connection to the daloRADIUS server.
 
@@ -302,6 +392,32 @@ Upon logging in, it is highly recommended to **update the administrator's passwo
 2. Locate the option to change the password for the administrator account.
 3. Choose a new password that is secure, using a combination of uppercase and lowercase letters, numbers, and special characters.
 4. Save the changes to update the administrator's password.
+
+You can also validate the local services from the command line:
+
+```bash
+systemctl status mariadb freeradius apache2 --no-pager
+curl -I http://127.0.0.1/
+curl -I http://127.0.0.1:8000/
+```
+
+To validate a basic FreeRADIUS SQL authentication flow, add a test user and run `radtest`:
+
+```bash
+mariadb -u raduser -p raddb
+```
+
+```sql
+INSERT INTO radcheck (username, attribute, op, value)
+VALUES ('testuser', 'Cleartext-Password', ':=', 'testpass');
+EXIT;
+```
+
+```bash
+radtest testuser testpass 127.0.0.1 0 testing123
+```
+
+A successful response includes `Access-Accept`.
 
 # Credits
 This guide was created by **Filippo Lauria** and **Andrea De Vita**.
