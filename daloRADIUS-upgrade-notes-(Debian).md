@@ -1,5 +1,3 @@
-# daloRADIUS upgrade notes (Debian)
-
 These notes assume a **Debian**-based system and a standard install under `/var/www/daloradius` (via the install script), so treat them as upgrade notes rather than an exhaustive guide: **adapt to your setup!** For the full install procedure, see the section [Install daloRADIUS on Debian](../../wiki/Install-daloRADIUS-on-Debian) of this wiki.
 
 > Run everything as **root**. `raduser`, `radpass`, `raddb` are placeholders.
