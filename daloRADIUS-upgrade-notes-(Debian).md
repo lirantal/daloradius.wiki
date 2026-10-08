@@ -75,4 +75,52 @@ That's basically it. Adapt paths if you changed the install location, and restar
 
 ---
 
+## PDO migration prerequisites
+
+When upgrading from a version using PEAR DB to a version using PDO, check the following prerequisites before updating the application.
+
+### PDO MySQL driver
+
+The `pdo_mysql` extension must be enabled in the PHP runtime serving daloRADIUS.
+
+Standard Debian installations using the `php-mysql` package normally already include both `mysqli` and `pdo_mysql`, so **no additional package installation is usually required**.
+
+Check the PHP CLI driver with:
+
+    php -r 'exit(class_exists("PDO") && in_array("mysql", PDO::getAvailableDrivers(), true) ? 0 : 1);'
+    echo $?
+
+An exit status of `0` confirms that the driver is available in PHP CLI. Also verify the PHP runtime used by Apache or PHP-FPM if it uses a different PHP version or configuration.
+
+If the driver is missing, install or enable the MySQL extension for the PHP version serving daloRADIUS, then restart the relevant PHP service.
+
+### InnoDB tables — especially for older installations
+
+The migrated transactional operations require **InnoDB** tables to ensure that failed operations can be rolled back safely.
+
+Older installations may still contain **MyISAM** tables. Updating the application files does not automatically convert these tables, and some write operations may be refused if the participating tables are not transactional.
+
+Select the daloRADIUS database and run this read-only query:
+
+    SELECT TABLE_NAME, ENGINE
+    FROM information_schema.TABLES
+    WHERE TABLE_SCHEMA = DATABASE()
+      AND TABLE_TYPE = 'BASE TABLE'
+      AND ENGINE <> 'InnoDB';
+
+If no rows are returned, all base tables in the selected database use InnoDB.
+
+If tables are returned, review them before upgrading. Any required conversion should be planned separately, with a verified database backup and consideration of local schema customizations. **Do not blindly convert all tables on a production installation.**
+
+### Existing SQL configuration
+
+**No database configuration change is required solely because of the switch from PEAR DB to PDO.**
+
+The existing `mysql` and `mysqli` database-type values remain supported and both select the PDO MySQL driver.
+
+Keep the existing database host, port, name, username and password in `app/common/includes/daloradius.conf.php`. There is no need to replace the database-type value with `pdo` or `pdo_mysql`.
+
+
+---
+
 *Credits: these notes were created by **Filippo Lauria**, based on the [post](../issues/703#issuecomment-4799205968) by @CookieSource.*
